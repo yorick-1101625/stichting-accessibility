@@ -1,5 +1,5 @@
 from lib.model.database import Database
-from lib.utils.hashing import hash_password
+from lib.utils.hashing import create_hash, create_salt
 import re
 from datetime import datetime, date
 
@@ -67,9 +67,11 @@ class Experts:
         if existing_email:
             return False, "Dit emailadres is al geregistreerd."
 
+        salt = create_salt()
+
         # Create expert
-        self.cursor.execute("INSERT into deskundigen (email,wachtwoord,voornaam,achternaam,postcode,geslacht,telefoonnummer,geboortedatum,hulpmiddelen,bijzonderheden, bijzonderheden_beschikbaarheid, introductie, voorkeur_benadering, type_onderzoeken, toezichthouder, toezichthouder_naam, toezichthouder_email, toezichthouder_telefoonnummer, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-        (deskundige["email"], hash_password(deskundige["wachtwoord"]), deskundige["voornaam"], deskundige["achternaam"], deskundige["postcode"], deskundige["geslacht"], deskundige["telefoonnummer"], deskundige["geboortedatum"], deskundige["hulpmiddelen"], deskundige["bijzonderheden"], deskundige["bijzonderheden_beschikbaarheid"], deskundige["introductie"], deskundige["voorkeur_benadering"], deskundige["type_onderzoek"], deskundige["toezichthouder"], deskundige["toezichthouder_naam"], deskundige["toezichthouder_email"], deskundige["toezichthouder_telefoonnummer"], "NIEUW"))
+        self.cursor.execute("INSERT into deskundigen (email,wachtwoord, salt,voornaam,achternaam,postcode,geslacht,telefoonnummer,geboortedatum,hulpmiddelen,bijzonderheden, bijzonderheden_beschikbaarheid, introductie, voorkeur_benadering, type_onderzoeken, toezichthouder, toezichthouder_naam, toezichthouder_email, toezichthouder_telefoonnummer, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (deskundige["email"], create_hash(deskundige["wachtwoord"], salt), salt, deskundige["voornaam"], deskundige["achternaam"], deskundige["postcode"], deskundige["geslacht"], deskundige["telefoonnummer"], deskundige["geboortedatum"], deskundige["hulpmiddelen"], deskundige["bijzonderheden"], deskundige["bijzonderheden_beschikbaarheid"], deskundige["introductie"], deskundige["voorkeur_benadering"], deskundige["type_onderzoek"], deskundige["toezichthouder"], deskundige["toezichthouder_naam"], deskundige["toezichthouder_email"], deskundige["toezichthouder_telefoonnummer"], "NIEUW"))
 
         new_expert_id = self.cursor.lastrowid
 
@@ -177,9 +179,11 @@ class Experts:
             expert["toezichthouder_telefoonnummer"], expert_id))
 
         if expert['wachtwoord']:
+            salt = create_salt()
+
             self.cursor.execute("""
-                UPDATE deskundigen SET wachtwoord = ? WHERE deskundige_id = ?""",
-                (hash_password(expert["wachtwoord"]), expert_id))
+                UPDATE deskundigen SET wachtwoord = ?, salt = ? WHERE deskundige_id = ?""",
+                (create_hash(expert["wachtwoord"], salt), salt, expert_id))
 
         self.conn.commit()
         return True, "Deskundige gewijzigd!"
@@ -195,8 +199,13 @@ class Experts:
 
 
     def validate_credentials(self, email, password):
-        password = hash_password(password)
-        result = self.cursor.execute("SELECT email FROM deskundigen WHERE wachtwoord = ? AND email = ?", (password, email)).fetchone()
+        salt_query = self.cursor.execute("SELECT salt FROM deskundigen WHERE email = ?", (email,)).fetchone()
+        if not salt_query:
+            return False
+
+        salt = dict(salt_query)['salt']
+        password_hash = create_hash(password, salt)
+        result = self.cursor.execute("SELECT email FROM deskundigen WHERE wachtwoord = ? AND email = ?", (password_hash, email)).fetchone()
         return bool(result)
 
     def get_disabilities(self, expert_id):

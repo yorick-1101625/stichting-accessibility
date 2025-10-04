@@ -1,5 +1,6 @@
 from lib.model.database import Database
-from lib.utils.hashing import hash_password
+from lib.utils.hashing import create_hash, create_salt
+
 
 class Users:
     def __init__(self):
@@ -7,10 +8,10 @@ class Users:
         self.conn, self.cursor = database.connect_db()
 
     def login(self, email, password):
-        password = hash_password(password)
-        expert = self.cursor.execute('SELECT * FROM deskundigen WHERE wachtwoord = ? AND email = ?',
-                                     (password, email)).fetchone()
-        if expert:
+        expert = self.cursor.execute('SELECT * FROM deskundigen WHERE email = ?',
+                                     (email,)).fetchone()
+
+        if expert and expert['wachtwoord'] == create_hash(password, expert['salt']):
             if expert['status'] == 'GOEDGEKEURD':
                 return {"user": expert, "account_type": 'expert'}
             elif expert['status'] == 'NIEUW':
@@ -18,18 +19,20 @@ class Users:
             elif expert['status'] == 'AFGEKEURD':
                 return "Uw registratie is afgekeurd."
 
-        admin = self.cursor.execute('SELECT * FROM beheerders WHERE wachtwoord= ? AND email = ?',
-                                    (password, email)).fetchone()
-        if admin is not None:
+        admin = self.cursor.execute('SELECT * FROM beheerders WHERE email = ?',
+                                    (email,)).fetchone()
+
+        if admin and admin['wachtwoord'] == create_hash(password, admin['salt']):
             return {"user": admin, "account_type": 'admin'}
         else:
             return None
 
 
     def admin_create(self, first_name, last_name, email, password):
-        password = hash_password(password)
-        self.cursor.execute('INSERT into beheerders (voornaam, achternaam, email, wachtwoord) VALUES (?, ?, ?, ?)',
-                            (first_name, last_name, email, password))
+        salt = create_salt()
+        password_hash = create_hash(password, salt)
+        self.cursor.execute('INSERT into beheerders (voornaam, achternaam, email, wachtwoord, salt) VALUES (?, ?, ?, ?, ?)',
+                            (first_name, last_name, email, password_hash, salt))
         self.conn.commit()
         return True
 
@@ -46,10 +49,11 @@ class Users:
 
     def admin_edit(self, admin_id, first_name, last_name, email, password):
         if password:
-            password = hash_password(password)
+            salt = create_salt()
+            password_hash = create_hash(password, salt)
             self.cursor.execute('UPDATE beheerders '
-                                'SET voornaam = ?, achternaam = ?, email = ?, wachtwoord = ?  '
-                                'WHERE beheerder_id = ?', (first_name, last_name, email, password, admin_id))
+                                'SET voornaam = ?, achternaam = ?, email = ?, wachtwoord = ?, salt = ?  '
+                                'WHERE beheerder_id = ?', (first_name, last_name, email, password_hash, salt, admin_id))
         else:
             self.cursor.execute('UPDATE beheerders '
                                 'SET voornaam = ?, achternaam = ?, email = ?'

@@ -1,7 +1,7 @@
 import sqlite3
 from hashlib import sha256
 from pathlib import Path
-
+from lib.utils.hashing import create_hash, create_salt
 
 
 def hash_password(password):
@@ -227,8 +227,9 @@ class WP3DatabaseGenerator:
         print("✅ Filled beperkingen table")
 
     def insert_beheerders(self):
+        salt = create_salt()
         beheerders = [
-            ("Gerry", "van Kruiningen", "krugw@hr.nl", hash_password("geheim"), 'aSefr3')
+            ("Gerry", "van Kruiningen", "krugw@hr.nl", create_hash("geheim", salt), salt)
         ]
         insert_statement = "INSERT INTO beheerders (voornaam, achternaam, email, wachtwoord, salt) VALUES (?, ?, ?, ?, ?)"
         self.__execute_many_transaction_statement(insert_statement, beheerders)
@@ -236,10 +237,11 @@ class WP3DatabaseGenerator:
 
 
     def insert_defaults_into_tables(self):
+        salt = create_salt()
         insert_statement_organisation = ("""INSERT INTO organisaties
             (naam, organisatie_type, website, beschrijving, contactpersoon, email, telefoonnummer, overige_details, wachtwoord, salt)
             VALUES (?,?, ?, ?, ?, ?, ?, ?, ?, ?)""")
-        values_organisation = ('Stichting accessibility', 'non-profit', 'www.google.com', 'Mijn beschrijving', 'peter', 'peter@email.com', '06', 'Details', hash_password('ABC'), 'dhEHbd')
+        values_organisation = ('Stichting accessibility', 'non-profit', 'www.google.com', 'Mijn beschrijving', 'peter', 'peter@email.com', '06', 'Details', create_hash('ABC', salt), salt)
         self.__execute_transaction_statement(insert_statement_organisation, values_organisation)
         print("✅ Filled default organisation account")
 

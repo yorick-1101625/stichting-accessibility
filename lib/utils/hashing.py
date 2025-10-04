@@ -7,6 +7,3 @@ def create_salt():
 def create_hash(password, salt):
     password = password.encode('utf-8')
     return sha256(password + salt).hexdigest()
-
-
-

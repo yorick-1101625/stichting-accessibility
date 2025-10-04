@@ -1,5 +1,5 @@
 from lib.model.database import Database
-from lib.utils.hashing import hash_password
+from lib.utils.hashing import create_hash, create_salt
 
 class Organisation:
     def __init__(self):
@@ -27,20 +27,27 @@ class Organisation:
             return False
 
         try:
+            salt = create_salt()
+
             self.cursor.execute(
                 """
                 INSERT INTO organisaties (naam, organisatie_type, website, beschrijving, contactpersoon, email, 
-                    telefoonnummer, overige_details, wachtwoord)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    telefoonnummer, overige_details, wachtwoord, salt)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?,?)
                 """,
                 (data['name'], data['organisation_type'], data['website'], data['description'], data['contact_person'],
-                data['email'], data['phone_number'], data['details'], hash_password(data['password'])))
+                data['email'], data['phone_number'], data['details'], create_hash(data['password'], salt), salt ))
         finally:
             self.conn.commit()
         return self.cursor.lastrowid
 
     def validate_credentials(self, email, password):
-        password = hash_password(password)
+        salt_query = self.cursor.execute("SELECT salt FROM organisaties WHERE email = ?", (email,)).fetchone()
+        if not salt_query:
+            return False
+
+        salt = dict(salt_query)['salt']
+        password = create_hash(password, salt)
         result = self.cursor.execute("SELECT email FROM organisaties WHERE wachtwoord = ? AND email = ?", (password, email)).fetchone()
         return bool(result)
 
@@ -67,13 +74,15 @@ class Organisation:
 
         is_edited = False
 
+
         try:
+            salt = create_salt()
             self.cursor.execute("""
                 UPDATE organisaties
                 SET naam =?, organisatie_type =?, website =?, beschrijving =?, contactpersoon =?, email =?, 
-                telefoonnummer =?, overige_details =?, wachtwoord =? WHERE organisatie_id =?
+                telefoonnummer =?, overige_details =?, wachtwoord =?, salt =? WHERE organisatie_id =?
             """, (data['naam'], data['organisatie_type'], data['website'], data['beschrijving'], data['contact_persoon'],
-                  data['email'], data['telefoonnummer'], data['overige_details'], hash_password(data['wachtwoord']),
+                  data['email'], data['telefoonnummer'], data['overige_details'], create_hash(data['wachtwoord'], salt), salt,
                   organisation_id)
             )
             is_edited = True
