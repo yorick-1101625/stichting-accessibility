@@ -1,5 +1,5 @@
 from lib.model.database import Database
-from hashlib import sha256
+from lib.utils.hashing import hash_password
 
 class Users:
     def __init__(self):
@@ -67,6 +67,3 @@ class Users:
     def get_admin_by_email(self, email):
         self.cursor.execute("SELECT * FROM beheerders WHERE email = ?", (email,))
         return self.cursor.fetchone()
-
-def hash_password(password):
-    return sha256(password.encode('utf-8')).hexdigest()

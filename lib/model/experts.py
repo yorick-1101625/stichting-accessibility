@@ -1,5 +1,5 @@
 from lib.model.database import Database
-from lib.model.users import hash_password
+from lib.utils.hashing import hash_password
 import re
 from datetime import datetime, date
 
