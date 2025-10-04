@@ -42,6 +42,7 @@ class WP3DatabaseGenerator:
             deskundige_id INTEGER PRIMARY KEY AUTOINCREMENT,
             email TEXT UNIQUE NOT NULL,
             wachtwoord TEXT NOT NULL,
+            salt TEXT NOT NULL,
             voornaam TEXT NOT NULL,
             achternaam TEXT NOT NULL,
             geslacht TEXT NOT NULL,
@@ -73,7 +74,8 @@ class WP3DatabaseGenerator:
             voornaam TEXT NOT NULL,
             achternaam TEXT NOT NULL,
             email TEXT NOT NULL UNIQUE,
-            wachtwoord TEXT NOT NULL
+            wachtwoord TEXT NOT NULL,
+            salt TEXT NOT NULL
             );
         """
         self.__execute_transaction_statement(create_statement)
@@ -91,7 +93,8 @@ class WP3DatabaseGenerator:
             email TEXT UNIQUE NOT NULL ,
             telefoonnummer TEXT NOT NULL,
             overige_details TEXT,
-            wachtwoord TEXT NOT NULL
+            wachtwoord TEXT NOT NULL,
+            salt TEXT NOT NULL
             );
         """
         self.__execute_transaction_statement(create_statement)
@@ -225,18 +228,18 @@ class WP3DatabaseGenerator:
 
     def insert_beheerders(self):
         beheerders = [
-            ("Gerry", "van Kruiningen", "krugw@hr.nl", hash_password("geheim"))
+            ("Gerry", "van Kruiningen", "krugw@hr.nl", hash_password("geheim"), 'aSefr3')
         ]
-        insert_statement = "INSERT INTO beheerders (voornaam, achternaam, email, wachtwoord) VALUES (?, ?, ?, ?)"
+        insert_statement = "INSERT INTO beheerders (voornaam, achternaam, email, wachtwoord, salt) VALUES (?, ?, ?, ?, ?)"
         self.__execute_many_transaction_statement(insert_statement, beheerders)
         print("✅ Filled default admin account")
 
 
     def insert_defaults_into_tables(self):
         insert_statement_organisation = ("""INSERT INTO organisaties
-            (naam, organisatie_type, website, beschrijving, contactpersoon, email, telefoonnummer, overige_details, wachtwoord)
-            VALUES (?,?, ?, ?, ?, ?, ?, ?, ?)""")
-        values_organisation = ('Stichting accessibility', 'non-profit', 'www.google.com', 'Mijn beschrijving', 'peter', 'peter@email.com', '06', 'Details', hash_password('ABC'))
+            (naam, organisatie_type, website, beschrijving, contactpersoon, email, telefoonnummer, overige_details, wachtwoord, salt)
+            VALUES (?,?, ?, ?, ?, ?, ?, ?, ?, ?)""")
+        values_organisation = ('Stichting accessibility', 'non-profit', 'www.google.com', 'Mijn beschrijving', 'peter', 'peter@email.com', '06', 'Details', hash_password('ABC'), 'dhEHbd')
         self.__execute_transaction_statement(insert_statement_organisation, values_organisation)
         print("✅ Filled default organisation account")
 
